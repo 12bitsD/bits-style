@@ -1,6 +1,6 @@
 # Bits’s Coding Style
 
-Version: v0.7.0.
+Version: v0.7.1.
 
 Canonical documents: `STYLE.md` and `PROTOCOL.md` from https://github.com/12bitsD/bits-style.
 

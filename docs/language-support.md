@@ -12,7 +12,7 @@
 | 规则 | C / C++ | Python | JS / TS / TSX | Rust | Go | 当前判定边界 |
 |---|---|---|---|---|---|---|
 | `BCS001` | partial | partial | partial | partial | partial | 禁止混用及错误缩进字符，处理行尾空白和末尾换行；Go 缩进宽度交 `gofmt` |
-| `BCS002` | partial | partial | partial | partial | not_applicable | 默认 80 列（硬错误）；自动豁免多行字符串/模板/docstring 与 URL；Go 行宽交 `gofmt` 与项目约定 |
+| `BCS002` | partial | partial | partial | partial | not_applicable | 默认 80 列（硬错误）；自动豁免多行字符串/模板/docstring、单条自身 >64 列的长文案与 URL（行尾短字符串跨列不豁免）；Go 行宽交 `gofmt` 与项目约定 |
 | `BCS003` | partial | partial | partial | partial | partial | 函数行数（>48）、全部局部变量（>10）与非测试文件净行数（>300）为 warning（测试与业务一致执行）；嵌套（>3）和圈复杂度（>10）为 violation 且附带 Top `hotspots`；`cognitive_v1 > 15` 输出 shadow warning |
 | `BCS004` | partial | partial | partial | partial | partial | 参数数量为 warning（Python 自动剔除 `self`/`cls` 与裸 `*`，keyword-only 放宽至 6、DI `__init__` 至 8；Go 展开 `(a, b int)`）；仅无默认值的位置布尔参数判为行为开关；返回 `None`/`void` 且原地修改 ≥2 个参数容器的多出参函数报 warning；Go 检查 `context.Context` 首参（warning） |
 | `BCS005` | partial | partial | partial | partial | partial | 冗余 else；C 限制 goto，C++/Go 禁止 goto；无 `elif/else` 的双层嵌套 `if` 报可折叠 warning |

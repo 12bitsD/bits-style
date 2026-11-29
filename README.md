@@ -22,7 +22,7 @@ Bits 把检查分成两部分：
 安装需要本机有 [Rust 工具链（Cargo）](https://rustup.rs/)，被扫描的项目不限语言。只阅读规范或使用 Skill 时，不需要安装扫描器。
 
 ```bash
-cargo install --git https://github.com/12bitsD/bits-style --tag v0.7.0 --locked
+cargo install --git https://github.com/12bitsD/bits-style --tag v0.7.1 --locked
 ```
 
 常用命令：
@@ -75,7 +75,7 @@ Result: FAIL
 - Rust 的 `unwrap`、`expect`、`panic`：交给 Clippy 按项目需要开启。
 
 **2. `bits` 扫描器查客观结构与设计力学**
-- **硬错误**（返回 1，不能写 `bits:prove` 豁免）：超 80 列行宽（自动豁免多行字符串/模板/docstring 与 URL）、控制流嵌套超过 3 层、圈复杂度超过 10（均附带 `hotspots` 热点行号）、嵌套三元（含括号包裹）、双重否定、空 `catch` 或宽异常（`except Exception:` 等）仅写裸 `return`/`continue`/`break`、`assert` 条件里带 `:=`/`=`/`++`、可变容器/调用链式赋值、可变全局变量、Python `nonlocal` 跨闭包改状态、给参数重新赋值、模块依赖环，以及 `bits:spec(pure)` / `[[layers]]` 纯层触 IO 或跨层禁导。
+- **硬错误**（返回 1，不能写 `bits:prove` 豁免）：超 80 列行宽（自动豁免多行字符串/模板/docstring、单条自身超过 64 列的长文案与 URL；行尾短字符串跨列不豁免）、控制流嵌套超过 3 层、圈复杂度超过 10（均附带 `hotspots` 热点行号）、嵌套三元（含括号包裹）、双重否定、空 `catch` 或宽异常（`except Exception:` 等）仅写裸 `return`/`continue`/`break`、`assert` 条件里带 `:=`/`=`/`++`、可变容器/调用链式赋值、可变全局变量、Python `nonlocal` 跨闭包改状态、给参数重新赋值、模块依赖环，以及 `bits:spec(pure)` / `[[layers]]` 纯层触 IO 或跨层禁导。
 - **警告与设计力学**（不影响退出码，附带可执行重构处方 `prescription`）：
   - **规模与卫生**：函数超过 48 行或局部变量超过 10 个、非测试文件净代码超过 300 行、参数超过 4 个（Python 自动剔除 `self`/`cls`/裸 `*` 并区分 keyword-only / DI 构造器）、纯标量链式赋值、非入口读环境变量（自动放行 `main`/`run_cli`/`__main__` 及 `env` 注入回退）、未使用的私有函数/常量、命名不规范、可折叠双层 `if`、相邻同体分支、穷尽分支头部重复调用、Go `context.Context` 顺序/存 struct。
   - **设计力学**：多出参可变容器函数、跨函数数据团块（Data Clump）、透传胶水（Tramp Data）、相邻同基础类型位置参数、重复字符串 `if/elif` 分发、单调用瘦包装（Thin Wrapper）。
@@ -156,7 +156,7 @@ bits style report src --jobs 8 --include-passed
 配置文件 `bits.toml`（用 `--config bits.toml` 指定）：
 
 ```toml
-min_version = "0.7.0"                         # 防止本地与 CI 扫描器版本静默漂移
+min_version = "0.7.1"                         # 防止本地与 CI 扫描器版本静默漂移
 exclude = ["**/generated/**", "vendor/**"]
 io_sources = ["Client.request", "db.query"]  # 补充项目自己的 IO 调用，供 bits:spec(pure) 检查
 
@@ -196,13 +196,13 @@ forbid_imports = ["ui"]
 ## 文档与开发
 
 - [STYLE.md](STYLE.md)：编码规范与评审清单（Style V0.4）
-- [PROTOCOL.md](PROTOCOL.md)：扫描输出与豁免协议（Protocol V0.4，当前扫描器 v0.7.0）
+- [PROTOCOL.md](PROTOCOL.md)：扫描输出与豁免协议（Protocol V0.4，当前扫描器 v0.7.1）
 - [docs/agent-integration.md](docs/agent-integration.md)：在项目与 CI 中接入 Agent Skill
 - [docs/language-support.md](docs/language-support.md)：逐语言、逐规则支持矩阵
 - [docs/profiles.md](docs/profiles.md)、[profiles/go.md](profiles/go.md)、[docs/rust-support.md](docs/rust-support.md)：各语言配置与边界
 - [schemas/report.schema.json](schemas/report.schema.json)：JSON 报告 Schema
 
-本地构建与验证（当前共 155 个测试）：
+本地构建与验证（当前共 156 个测试）：
 
 ```bash
 cargo build --release

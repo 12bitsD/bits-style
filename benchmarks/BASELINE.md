@@ -243,4 +243,10 @@ bits bench --offline  # 使用本地缓存复跑，保证可复现
 - **9 库基准（10,658 函数）**：
   - `BCS018`：**0 violations / 1 warning**（`rich/traceback.py` 外部函数改写 `ip.{_showtraceback, showsyntaxerror, showtraceback}`，真实 Feature Envy）。
   - `BCS019`：**0 violations / 17 warnings**（`click` 2 条：`COMP_WORDS`、`COMP_CWORD`；`rich` 15 条：`refresh_per_second=10`、`bar.complete`、`code_width=88`、`max_frames=100`、`pygments.text` 等真实重复常量），占函数总数 < 0.2%，Rust/Go 库 0 条。
-- **真实仓检出（`pocket`）**：`BCS018 + BCS019` 从初版 **151 条**（含 91 条跨文件刷屏）收敛至 **22 条高价值 warning**：`"QUEUED"`（4 文件）、`"EXECUTED"`（4 文件）、`"todo.set"`、`"pairing.claim"`、`"WS_CLOSED"`、`"AGENT_NOT_FOUND"`、`"COMPLETED"`、`"SCHEDULED"`、`4401`（WS 关闭码）、`"--json"`、`"@step2-bot"` 及 `underlay.js` 的 Feature Envy。
+- **真实仓检出（`pocket`）**：`BCS018 + BCS019` 从初版 **151 条**（含 91 条跨文件刷屏）收敛至 **22 条高价值 warning**（已在 `pocket` 全部修复归零）。
+
+## V0.7.1 补丁：`BCS002` 短字符串跨列豁免漏洞收紧
+
+- **问题**：旧版 `long_string_exception` 只要第 80 列落在任意字符串字面量内部（哪怕只是行尾 `"Token revoked"`）就豁免整行，导致 81–93 列的普通调用静默漏检。
+- **修正**：仅当跨列字符串**跨多行**（docstring/多行模板）或**字面量自身 > 64 列**（在 16 列续行缩进下仍放不下，不应强拆句子）时豁免；行尾 ≤ 64 列短字符串必须通过对参数换行解决。
+- **验证**：新增 `bcs002_flags_short_trailing_strings_but_exempts_unbreakable_messages`（红灯 → 绿灯）；收紧后立即在 `bits-style` 自身抓出 5 行此前漏检的 81–90 列代码（已折行清零）；`click`/`httpx`/`rich` 新增命中抽查均为 81–88 列可正常换行的调用（如 `raise RuntimeError("...")`、`@click.option(..., help="...")`）。
