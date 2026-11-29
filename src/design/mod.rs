@@ -1,5 +1,14 @@
 mod adjacent;
+mod class_fields;
+mod class_lifecycle;
+mod classes;
 mod clumps;
+mod constant_scan;
+mod constants;
+mod encapsulation;
+mod literal_context;
+mod literal_filter;
+mod literal_lexicon;
 mod params;
 mod patterns;
 
@@ -15,7 +24,13 @@ use crate::language::Language;
 use crate::model::Violation;
 
 use adjacent::analyze_adjacent_same_type_params;
+use class_fields::analyze_state_boundaries;
+use classes::analyze_classes;
 use clumps::{FunctionParams, analyze_data_clumps, is_meaningful_clump_param};
+use constant_scan::{collect_module_constants, scan_file_literals};
+pub use constants::SharedLiteral;
+use constants::{analyze_constants, collect_shared_literals};
+use encapsulation::analyze_encapsulation_boundaries;
 use params::analyze_tramp_data;
 use patterns::{
     DispatchChain, analyze_repeated_dispatch, analyze_thin_wrappers,
@@ -30,6 +45,7 @@ pub struct DesignInput<'a> {
     pub strings: &'a [Range<usize>],
     pub comments: &'a [Range<usize>],
     pub interpolations: &'a [Range<usize>],
+    pub annotation_strings: &'a [Range<usize>],
 }
 
 pub(crate) struct DesignContext<'a> {
@@ -42,9 +58,9 @@ pub(crate) struct DesignContext<'a> {
 pub fn analyze_design_mechanics(
     input: &DesignInput<'_>,
     violations: &mut Vec<Violation>,
-) {
+) -> Vec<SharedLiteral> {
     if crate::test_index::is_test_file_path(input.relative) {
-        return;
+        return Vec::new();
     }
     let root = input.tree.root_node();
     let masked = mask_ranges(
@@ -73,6 +89,24 @@ pub fn analyze_design_mechanics(
     analyze_data_clumps(ctx.relative, &function_params, ctx.violations);
     analyze_repeated_dispatch(ctx.relative, &dispatch_chains, ctx.violations);
     analyze_thin_wrappers(&mut ctx, root, &masked);
+    analyze_classes(&mut ctx, root);
+    analyze_state_boundaries(&mut ctx, root);
+    analyze_encapsulation_boundaries(&mut ctx, root);
+    analyze_literal_constants(&mut ctx, root, input.annotation_strings)
+}
+
+fn analyze_literal_constants(
+    ctx: &mut DesignContext<'_>,
+    root: Node,
+    annotations: &[Range<usize>],
+) -> Vec<SharedLiteral> {
+    if !(ctx.language == Language::Python || ctx.language.is_script()) {
+        return Vec::new();
+    }
+    let (constants, ranges) = collect_module_constants(ctx, root);
+    let literals = scan_file_literals(ctx, root, annotations, &ranges);
+    analyze_constants(ctx, &literals);
+    collect_shared_literals(ctx, &constants, literals)
 }
 
 fn inspect_function(

@@ -167,6 +167,19 @@ fn record_language_coverage(result: &mut SyntaxAnalysis, language: Language) {
     } else {
         result.executed.insert("BCS009".to_owned());
     }
+    record_class_coverage(result, language);
+}
+
+fn record_class_coverage(result: &mut SyntaxAnalysis, language: Language) {
+    let class_target = if language == Language::Python || language.is_script() {
+        result
+            .partial
+            .extend(["BCS018", "BCS019"].map(str::to_owned));
+        &mut result.executed
+    } else {
+        &mut result.not_applicable
+    };
+    class_target.extend(["BCS018", "BCS019"].map(str::to_owned));
 }
 
 fn run_file_level_passes(analyzer: &mut Analyzer<'_>, root: Node) {

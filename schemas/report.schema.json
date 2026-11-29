@@ -56,7 +56,7 @@
           "severity": { "enum": ["violation", "warning"] },
           "confidence": { "enum": ["high", "low"] },
           "explanation": { "type": "string" },
-          "category": { "enum": ["level-purity", "control-flow", "state-gain", "symmetry", "role"] },
+          "category": { "enum": ["level-purity", "control-flow", "state-gain", "symmetry", "role", "encapsulation"] },
           "obligation": { "enum": ["refactor", "prove_minimalism", "critic_review", "ratchet_improving"] },
           "improving": { "type": "boolean" },
           "hotspots": {
@@ -132,7 +132,7 @@
     }
   },
   "$defs": {
-    "ruleId": { "pattern": "^BCS0(0[1-9]|1[0-7])$", "type": "string" },
+    "ruleId": { "pattern": "^BCS0(0[1-9]|1[0-9])$", "type": "string" },
     "ruleList": {
       "type": "array",
       "items": { "$ref": "#/$defs/ruleId" },

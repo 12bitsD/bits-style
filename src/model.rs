@@ -5,10 +5,10 @@ use serde_json::Value;
 
 pub const PROTOCOL_VERSION: &str = "bits.style.scan/v2";
 pub const STYLE_VERSION: &str = "0.4";
-pub const RULE_IDS: [&str; 17] = [
+pub const RULE_IDS: [&str; 19] = [
     "BCS001", "BCS002", "BCS003", "BCS004", "BCS005", "BCS006", "BCS007",
     "BCS008", "BCS009", "BCS010", "BCS011", "BCS012", "BCS013", "BCS014",
-    "BCS015", "BCS016", "BCS017",
+    "BCS015", "BCS016", "BCS017", "BCS018", "BCS019",
 ];
 
 pub fn is_format_rule(rule: &str) -> bool {

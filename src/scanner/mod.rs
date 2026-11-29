@@ -1,4 +1,5 @@
 mod baseline;
+mod constants;
 mod deps;
 mod pipeline;
 mod policy;
@@ -116,6 +117,7 @@ pub(super) struct FileScan {
     pub python_package: Option<(String, String)>,
     pub shapes: Vec<FunctionShape>,
     pub facts: Vec<FunctionFact>,
+    pub shared_literals: Vec<crate::design::SharedLiteral>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

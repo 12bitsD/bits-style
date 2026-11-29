@@ -68,18 +68,18 @@ fn populate_file_scan(
     let (source, tree) = parsed;
     let analysis =
         analyze::analyze(file.language, &file.relative, source, tree);
-    design::analyze_design_mechanics(
-        &DesignInput {
-            language: file.language,
-            relative: &file.relative,
-            source,
-            tree,
-            strings: &analysis.strings,
-            comments: &analysis.comments,
-            interpolations: &analysis.interpolations,
-        },
-        &mut scan.violations,
-    );
+    let design_input = DesignInput {
+        language: file.language,
+        relative: &file.relative,
+        source,
+        tree,
+        strings: &analysis.strings,
+        comments: &analysis.comments,
+        interpolations: &analysis.interpolations,
+        annotation_strings: &analysis.annotation_strings,
+    };
+    scan.shared_literals =
+        design::analyze_design_mechanics(&design_input, &mut scan.violations);
     scan.violations.extend(text::scan(&text::TextInput {
         language: file.language,
         relative: &file.relative,

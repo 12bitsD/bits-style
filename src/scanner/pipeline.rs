@@ -6,6 +6,7 @@ use crate::layers::LayerPolicy;
 use crate::model::{PassedCheck, Report, ScanError, Violation, is_format_rule};
 use crate::taint::IoPolicy;
 
+use super::constants::check_cross_file_constants;
 use super::deps::{
     check_dependency_cycles, check_layer_boundaries, check_purity_contracts,
 };
@@ -105,6 +106,7 @@ fn build_report(
     check_dependency_cycles(&mut bundle);
     check_layer_boundaries(&mut bundle, env.layers);
     check_purity_contracts(&mut bundle);
+    check_cross_file_constants(&mut bundle);
     filter_cross_file_imported_private_symbols(&mut bundle);
     filter_diff_violations(&mut bundle);
     apply_improving_ratchet(
