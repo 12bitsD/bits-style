@@ -208,3 +208,39 @@ bits bench --offline  # 使用本地缓存复跑，保证可复现
    - 显式架构分层：`bits.toml` 支持 `[[layers]]`（`paths` / `pure = true` / `forbid_imports` / `allow_imports`），跨层导入或纯层触 IO 报 `BCS017` 硬错误；
    - 可执行处方：每条设计力学与架构违例均输出 `prescription` 字段，直接指明目标重构形状。
 5. **Agent-in-the-loop 输出与防漂移**：新增 `--format compact`、`--format markdown`、`--violations-only`、`--json`，默认 `text` 去重 `hint` 并将 `violation` 置底聚合；`bits.toml` 支持 `min_version`；`--baseline` 提示过期基线条目并提供 `bits style baseline --prune`。
+
+---
+
+# V0.7.0 重类设计（Class-Oriented Taste）：`BCS018` 类设计与封装边界
+
+## 校准方法（三轮真实语料探针 → 证伪 noisy 指标 → 收窄高置信信号）
+
+1. **被证伪并否决的传统指标**：
+   - **`__init__` 字段数 > 10**：在 `click` / `httpx` / `rich` / `pocket` 上误伤 22 个合法深模块（如 `rich.Console` 35 字段、`click.Context` 27 字段），直接否决。
+   - **朴素 LCOM（方法-字段连通分量）**：误伤 `rich.FileProxy`（`write/flush` vs `fileno/isatty`）等干净包装类，退出 L1 机检，下沉为 L2 Critic 提问。
+2. **收窄后的豁免边界**：
+   - **实现继承深度**：`ABC` / `object` / `Protocol` / `Generic[...]` 属于接口标记而非实现继承；`*Error` / `*Exception` 异常分类树合法豁免（避免误伤 `click`/`httpx` 的 29 个异常子类）。
+   - **假 OO 方法**：文件内存在子类的基类方法视为多态覆盖钩子（如 `httpx.BaseClient._redirect_*`），不误报。
+   - **外部状态手术**：仅统计直接公开标量属性赋值（≥3 个），豁免 `ws.onopen/onmessage/...` 事件回调注册；容器累积（如 parser 状态机）不计。
+   - **属性火车残骸**：豁免 `document.body.dataset` / `classList` / `style` 等标准 DOM API 跳数。
+
+## 基准实测（9 库 10,658 函数）
+
+- **正样本**：新增 `corpus/bad/class_design`（`before.py` 覆盖 6 类坏味道，命中 `BCS018 × 6`；`after.py` 重构为 `@dataclass(frozen=True)` 值对象 + 惰性构造 `@classmethod open()` + `Order.mark_paid()` 领域方法 + 模块级纯函数后清零）。正样本 **5 / 5 全部通过**。
+- **负样本（`click`、`httpx`、`rich`、`serde`、`ripgrep`、`tokio`、`cobra`、`zap`、`go-tools`）**：`BCS018` **0 violations / 0 warnings**。
+- **真实仓检出**：
+  - `nika-bot`：命中 5 个不碰 `self` 却接收多参的假 OO 实例方法（`WikiRegistry._scan_repo`、`_enforce_write_boundary`、`_validate_and_postprocess`、`NikaLedger._resolve_initial_specialist` 等）。
+  - `pocket`：初版把 `link-socket.js`、`cloud-session.js` 等模块自有 `ctx` 容器也逐一报出；Review 后将“同文件 ≥3 个函数共同改写的同名状态参数 / 顶层状态变量”视为模块自有容器移出 L1（交由 L2 Critic 判断是否升级为类），L1 保留 `underlay.js` 外部函数改写 `cache.{uDate, uPage, uPool, uTodos}` 这类真实跨界状态手术，并堵住 `_field` 改名绕过漏洞。
+
+## V0.7.0 补充：`BCS019` 字面量与默认配置单一事实源
+
+- **正反样本**：新增 `corpus/bad/shared_constants`（重复 `"APP_HOME"`、`"~/.app"`、`"/v1/rpc"`、`timeout=30.0`、`0o600` → 提取 `ENV_APP_HOME`、`DEFAULT_TIMEOUT_SECONDS`、`SECRET_FILE_MODE` 后清零）。正样本 **6 / 6 全部通过**。
+- **Review 后精度校准（防刷屏与防过度抽象）**：
+  1. **跨文件仅限同语言环境变量名**：Python 与 JS/TS 分组统计，仅对内联读取的环境变量名提示共享常量模块，状态/协议字符串不再跨文件逐文件刷屏。
+  2. **数字豁免 HTTP `100..=599`**：保留文件权限（`0o600`）、自定义端口、字节/时长上限与 WS 关闭码（`4000..=4999`）。
+  3. **字符串豁免字段名 / 选择器 / 扩展名**：除 Schema key 外，值位置的字段名形状小写串（`"todo_id"`、`"event_id"`、`"alarm_status"` 等 `_id/_status/_type/_at/...` 后缀）、CSS 选择器与纯扩展名（`.md`/`.kt` 等）一律豁免，杜绝 `FIELD_TODO_ID = "todo_id"` 式过度抽象。
+  4. **单次 AST 遍历**：单文件设计分析与共享字面量候选收集合并为一趟扫描。
+- **9 库基准（10,658 函数）**：
+  - `BCS018`：**0 violations / 1 warning**（`rich/traceback.py` 外部函数改写 `ip.{_showtraceback, showsyntaxerror, showtraceback}`，真实 Feature Envy）。
+  - `BCS019`：**0 violations / 17 warnings**（`click` 2 条：`COMP_WORDS`、`COMP_CWORD`；`rich` 15 条：`refresh_per_second=10`、`bar.complete`、`code_width=88`、`max_frames=100`、`pygments.text` 等真实重复常量），占函数总数 < 0.2%，Rust/Go 库 0 条。
+- **真实仓检出（`pocket`）**：`BCS018 + BCS019` 从初版 **151 条**（含 91 条跨文件刷屏）收敛至 **22 条高价值 warning**：`"QUEUED"`（4 文件）、`"EXECUTED"`（4 文件）、`"todo.set"`、`"pairing.claim"`、`"WS_CLOSED"`、`"AGENT_NOT_FOUND"`、`"COMPLETED"`、`"SCHEDULED"`、`4401`（WS 关闭码）、`"--json"`、`"@step2-bot"` 及 `underlay.js` 的 Feature Envy。

@@ -22,7 +22,7 @@ Bits 把检查分成两部分：
 安装需要本机有 [Rust 工具链（Cargo）](https://rustup.rs/)，被扫描的项目不限语言。只阅读规范或使用 Skill 时，不需要安装扫描器。
 
 ```bash
-cargo install --git https://github.com/12bitsD/bits-style --tag v0.6.1 --locked
+cargo install --git https://github.com/12bitsD/bits-style --tag v0.7.0 --locked
 ```
 
 常用命令：
@@ -79,14 +79,17 @@ Result: FAIL
 - **警告与设计力学**（不影响退出码，附带可执行重构处方 `prescription`）：
   - **规模与卫生**：函数超过 48 行或局部变量超过 10 个、非测试文件净代码超过 300 行、参数超过 4 个（Python 自动剔除 `self`/`cls`/裸 `*` 并区分 keyword-only / DI 构造器）、纯标量链式赋值、非入口读环境变量（自动放行 `main`/`run_cli`/`__main__` 及 `env` 注入回退）、未使用的私有函数/常量、命名不规范、可折叠双层 `if`、相邻同体分支、穷尽分支头部重复调用、Go `context.Context` 顺序/存 struct。
   - **设计力学**：多出参可变容器函数、跨函数数据团块（Data Clump）、透传胶水（Tramp Data）、相邻同基础类型位置参数、重复字符串 `if/elif` 分发、单调用瘦包装（Thin Wrapper）。
+  - **类设计与封装边界（`BCS018`）**：Python 类级可变容器被实例方法共享修改为**硬错误**；Getter/Setter 贫血类（鼓励改用 `@dataclass(frozen=True)` / `interface` 或领域方法）、不碰 `self`/`this` 的假 OO 方法、构造器副作用/两阶段 `init()`、外部函数改写参数对象 ≥3 个字段（Feature Envy，Tell, Don't Ask；含 `_` 私有字段防改名绕过，模块自有 `ctx` 状态容器不在 L1 刷屏）、≥4 跳属性钻取、非异常超深继承均为带处方的 warning。9 库 10,658 函数基准实测 **0 违规、仅 1 条真实 Feature Envy**。
+  - **常量与默认配置单一事实源（`BCS019`）**：扫出散落在多个函数里的重复领域字面量（环境变量名、状态/错误码、受保护路径、URL、CLI flag、协议事件）与重复默认配置（`timeout=30.0`、自定义端口、`0o600`、字节/时长上限、WS `4000..=4999`），并在**同语言**内跨文件聚合内联读取的环境变量名，提示提取为命名常量集中管理；自动豁免 `row["todo_id"]` / `todo_id` / `created_at` 等 Schema 字段名、HTTP `100..=599` 状态码、CSS 选择器、纯扩展名和 `60 * 60` 等算法结构数，避免诱导 `FIELD_TODO_ID` 式过度抽象。
 - 同时计算 Sonar 的**认知复杂度**：嵌套越深扣分越多，扁平的 `switch/match` 扣分少。在 9 个开源库、10,658 个函数上实测，超过 15 分的函数占 1.67%，目前作为带热点的参考警告。
 
 **3. 设计判断交给 Agent Skill 或人复核**
-只看本次改动的函数和扫描器报了警告的地方，问四个问题：
+只看本次改动的函数/类和扫描器报了警告的地方，问五个问题：
 - **层级**：函数是不是一会儿在做流程编排，一会儿又在手拼底层字段？
 - **控制流**：能不能用查表、提前返回或直接绑定处理函数，代替一长串 `if/else`？
 - **信息**：是不是在替下游重复做校验，或者解析了根本没人用的字段？
 - **对称性**：同样的事有没有两种写法？`assert` 是不是只用来检查内部不变量，而不是拦截外部输入？
+- **类角色与内聚**：这个类型到底是不可变**值对象**（按字段定义），还是守护状态与不变量的**行为类**？有没有把状态塞给一堆外部函数随意改写的“拆散了的类”或空壳 `*Manager`？
 
 完整规则见 [STYLE.md](STYLE.md)，各语言支持范围见[支持矩阵](docs/language-support.md)。
 
@@ -153,7 +156,7 @@ bits style report src --jobs 8 --include-passed
 配置文件 `bits.toml`（用 `--config bits.toml` 指定）：
 
 ```toml
-min_version = "0.6.1"                         # 防止本地与 CI 扫描器版本静默漂移
+min_version = "0.7.0"                         # 防止本地与 CI 扫描器版本静默漂移
 exclude = ["**/generated/**", "vendor/**"]
 io_sources = ["Client.request", "db.query"]  # 补充项目自己的 IO 调用，供 bits:spec(pure) 检查
 
@@ -193,13 +196,13 @@ forbid_imports = ["ui"]
 ## 文档与开发
 
 - [STYLE.md](STYLE.md)：编码规范与评审清单（Style V0.4）
-- [PROTOCOL.md](PROTOCOL.md)：扫描输出与豁免协议（Protocol V0.4，当前扫描器 v0.6.1）
+- [PROTOCOL.md](PROTOCOL.md)：扫描输出与豁免协议（Protocol V0.4，当前扫描器 v0.7.0）
 - [docs/agent-integration.md](docs/agent-integration.md)：在项目与 CI 中接入 Agent Skill
 - [docs/language-support.md](docs/language-support.md)：逐语言、逐规则支持矩阵
 - [docs/profiles.md](docs/profiles.md)、[profiles/go.md](profiles/go.md)、[docs/rust-support.md](docs/rust-support.md)：各语言配置与边界
 - [schemas/report.schema.json](schemas/report.schema.json)：JSON 报告 Schema
 
-本地构建与验证（当前共 142 个测试）：
+本地构建与验证（当前共 155 个测试）：
 
 ```bash
 cargo build --release

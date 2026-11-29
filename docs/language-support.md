@@ -28,6 +28,8 @@
 | `BCS015` | supported | supported | supported | supported | supported | TODO 格式、`allow`/`prove` 格式、墓碑注释硬错误、`test=X` AST 唯一性校验、diff `prove` 配额（≤1）与 diff 新增 `explain` 禁令、editor modeline |
 | `BCS016` | partial | partial | partial | partial | partial | 穷尽分支头部重复同一前置调用报 warning；相邻同体分支报 warning（跳过 `typeof`/`isinstance`/`:=` 收窄） |
 | `BCS017` | partial | partial | partial | partial | partial | `bits:spec(pure)` 触碰内置（含 Go `fmt.Print*`/`http.*`/`os/exec` 等）或 `io_sources` 配置的 IO 源报硬错误；无法静态确认接收者的方法调用默认不报 |
+| `BCS018` | not_applicable | partial | partial | not_applicable | not_applicable | 类设计与封装边界：Python 实例方法改未在 `__init__` 初始化的类级可变属性报硬错误；Getter/Setter 贫血类、不碰 `self`/`this` 的假 OO 方法（子类钩子豁免）、构造器副作用/两阶段 `init`、外部改写参数对象 ≥3 字段（含 `_` 私有字段防绕过，`__dunder__`/`#`/`on*` 及模块自有 `ctx` 状态容器豁免）、≥4 跳属性火车残骸（DOM 豁免）、非异常实现继承 ≥3 层（`ABC`/`Protocol` 豁免）报 warning 并附处方 |
+| `BCS019` | not_applicable | partial | partial | not_applicable | not_applicable | 字面量与默认配置单一事实源（warning）：同文件跨 ≥2 函数重复 ≥3 次的领域字符串值（环境变量、状态/错误码、路径、CLI flag、协议事件，豁免 dict key/字段名形状小写串/CSS 选择器/纯扩展名/类型注解/散文）、同名配置参数默认值（`timeout`/`port`/`max_*` 等）与量级魔数（豁免 HTTP `100..=599`、算术/位运算/小下标与单位基数）；同语言环境变量名跨 ≥2 文件内联读取时提示收口共享常量模块 |
 
 ## 文件扩展名
 

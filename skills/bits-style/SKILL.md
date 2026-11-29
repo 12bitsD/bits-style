@@ -1,6 +1,6 @@
 ---
 name: bits-style
-description: Apply Bits’s Coding Style (v0.6.1) safely in any repository. Use when adopting the style, configuring architecture layers, reviewing or refactoring changed code with hotspots and prescriptions, maintaining or pruning a baseline, enabling diff-only or CI checks, or auditing bits:allow/bits:prove without turning the checker into a full-repo mechanical rewrite.
+description: Apply Bits’s Coding Style (v0.7.0) safely in any repository. Use when adopting the style, configuring architecture layers, designing or reviewing cohesive encapsulated classes, refactoring changed code with hotspots and prescriptions, maintaining or pruning a baseline, enabling diff-only or CI checks, or auditing bits:allow/bits:prove without turning the checker into a full-repo mechanical rewrite.
 ---
 
 # Bits’s Coding Style
@@ -24,7 +24,7 @@ Canonical references:
 
 Resolve these before acting:
 
-- `bits` executable and its version. The current integration version is `v0.6.1` (pin `min_version = "0.6.1"` in `bits.toml` to prevent local/CI drift).
+- `bits` executable and its version. The current integration version is `v0.7.0` (pin `min_version = "0.7.0"` in `bits.toml` to prevent local/CI drift).
 - Repository root and Git comparison revision, normally `origin/main`.
 - Whether this is first adoption, incremental work, or CI hard-gate adoption.
 - Existing language formatters, type checkers, and test commands.
@@ -35,7 +35,7 @@ Resolve these before acting:
 
 If `bits.toml` does not exist, copy `templates/bits.toml` and adjust:
 
-- `min_version = "0.6.1"` to prevent local/CI scanner drift.
+- `min_version = "0.7.0"` to prevent local/CI scanner drift.
 - `exclude` for generated/vendor directories.
 - `io_sources` for project-specific IO entrypoints (used by `BCS017`).
 - `[[layers]]` (optional, high leverage) when the repo has clear architectural boundaries — e.g. mark `domain` as `pure = true` with `forbid_imports = ["infra", "ui"]` so cross-layer coupling and IO leaks become hard errors automatically.
@@ -83,12 +83,15 @@ Triage results in this order:
    - `BCS014`: dependency cycles and unreachable code.
    - `BCS015`: malformed/unused `bits:allow` or `bits:prove`, invalid `test=`, diff prove budget > 1, new `bits:explain` in diff.
    - `BCS017`: `bits:spec(pure)` / `pure = true` layer calling IO, or `[[layers]]` forbidden cross-layer imports.
+   - `BCS018`: Python instance method mutating a class-level mutable container attribute not initialized in `__init__` (cross-instance state leak).
 3. Warnings & Design Mechanics (read `prescription` before editing):
    - `BCS003`: function > 48 code lines, locals > 10, `cognitive_v1 > 15`, non-test file > 300 code lines, single-caller thin wrapper.
    - `BCS004`: parameter count over budget, multi-out-param container mutation, data clump (≥ 3 params across ≥ 3 functions), tramp data forwarding, adjacent same-type primitive positional params.
    - `BCS011`: non-boundary env reads (Composition Roots like `main`/`run_cli`/`__main__` and `env`-injected fallbacks are already exempt), Python `global`.
    - `BCS014`: dead private functions/constants, commented-out code.
    - `BCS016`: repeated string-key `if/elif` dispatch, identical adjacent arms, duplicated branch-head setup.
+   - `BCS018`: getter/setter boilerplate class, pseudo-OO method ignoring `self`/`this`, constructor lifecycle side effects / two-phase `init()`, external state surgery on ≥3 fields of a parameter (feature envy; includes `_private` fields so renaming cannot bypass it, while module-owned `ctx` containers mutated by ≥3 same-file functions or defined at top level stay out of L1), ≥4-hop attribute train wreck, non-exception inheritance depth ≥3.
+   - `BCS019`: repeated domain string literals (env vars, statuses, paths, CLI flags, protocol keys) or repeated config defaults/magic numbers across ≥2 functions; cross-file **environment variable name reads** across ≥2 files **within the same language**. Schema keys (`row["id"]`, `params.get("id")`), field-shaped value strings (`"todo_id"`, `"created_at"`), HTTP `100..=599` statuses, CSS selectors, plain file extensions, type-annotation strings, and algorithmic numbers are already exempt.
 4. False-positive candidates and external contracts.
 
 ### 3. Apply the smallest real design fix (follow `hotspots` & `prescription`)
@@ -115,6 +118,17 @@ For structural and design issues, follow the diagnostic’s `hotspots` and `pres
 - **Silent catch-all (`BCS013`)**: narrow the exception type, rethrow, or log/translate at the system boundary (returning `False`/`None`/`null` from a narrow parse/probe `except` is already clean).
 - **Dead private symbols (`BCS014`)**: delete orphan helpers/constants left behind by earlier refactors.
 - **Layer / purity violations (`BCS017`)**: move IO calls to outer adapters and pass data in as explicit parameters.
+- **Class design & encapsulation (`BCS018`)**:
+  - Plain data bag with `get_x`/`set_x` boilerplate → declare an honest `@dataclass(frozen=True)` / `interface` / `type`.
+  - Stateful object whose fields are rewritten by external functions (`order.status = ...; order.paid_at = ...; order.total = ...`) → move the transition into a domain method (`order.mark_paid(...)`) so the class owns its invariants.
+  - A "deconstructed class" (`ctx` + 10 free functions mutating `ctx.ws`/`ctx.ready`/`ctx.stopped`) → promote it to a real `class LinkSocket` with cohesive methods.
+  - Method never touching `self`/`this` → module-level pure function or method on the data it manipulates.
+  - Eager `self.connect()/start()` in constructor → inert `__init__` + `@classmethod open()` factory or `with` context manager.
+  - Never turn a 3-line pure function into a `*Runner`/`*Manager` class just to look object-oriented.
+- **Shared constants & default values (`BCS019`)**:
+  - Repeated domain literals (env var names, status/error tokens, protected paths, URLs, CLI flags, protocol events) or repeated config defaults (`timeout=30.0`, custom ports, `0o600`, byte/time limits, WS `4000..=4999`) → extract a named immutable module-level constant (`UPPER_SNAKE_CASE` / `const`); share inline env-var names via a constants module when read across files.
+  - Do **NOT** extract dict keys / JSON field names (`row["todo_id"]`, `params.get("todo_id")`, `idKey: "todo_id"`) into `FIELD_TODO_ID = "todo_id"` aliases — inline field names are clearer than indirection (already exempt).
+  - Do **NOT** turn algorithmic constants (`60 * 60`, `1024`, RGB/ANSI math) into opaque config globals.
 
 Warnings do not require comments. Follow this resolution order: **delete dead/redundant layers → apply the structural `prescription` (value object / keyword-only / registry / early return) → split by responsibility → register at most one `bits:prove`**.
 
@@ -168,7 +182,7 @@ Scope strictly to:
 
 Do not review untouched files. **If no concrete issue is found, stay silent** — output no praise, summaries of good code, or generic advice.
 
-Evaluate each target function with four **Smell → Cost → Exception + Anti-fix** checks:
+Evaluate each target function/class with five **Smell → Cost → Exception + Anti-fix** checks:
 
 1. **Level purity & fault domains**
    - *Smell*: Orchestration (`load/close`, step calls) mixed with low-level dict building, local imports, or unrelated fault domains (e.g. external HTTP send + DB settle + search index + temp-state cleanup in one method where mid-way failure leaves partial state).
@@ -193,6 +207,13 @@ Evaluate each target function with four **Smell → Cost → Exception + Anti-fi
    - *Cost*: Complexity is moved across signatures instead of hidden; readers must cross-check shared state.
    - *Exception*: Independently named pure domain functions, stable public APIs, real resource boundaries, caller-owned buffer reuse.
    - *Interface-tax test*: "If we inline this helper back into its sole caller, what specific knowledge or invariant does the caller gain?" If the answer is "just one call line and parameter passing", reject the split.
+
+5. **Class design & object cohesion (`BCS018` and diff classes)**
+   - *Smell*: Anemic domain model (fields + getters/setters while `*_service` functions hold all business rules); a "deconstructed class" (`ctx` dict/object passed through ≥5 functions that mutate the same fields); low-cohesion class where two subsets of methods touch completely disjoint fields (LCOM); `*Manager`/`*Helper` class with no state or invariant.
+   - *Cost*: Invariants are unenforceable; callers can leave objects in illegal states; state transitions scatter across the codebase instead of living behind a small public interface.
+   - *Exception*: Explicit immutable value objects (`@dataclass(frozen=True)`, `TypedDict`, TS `interface`), module-level pure functions, thin boundary adapters.
+   - *Anti-fix to reject*: Wrapping a pure function in a single-method `*Runner` class; adding empty `@property` forwarding to satisfy encapsulation counters; adding `Builder`/`AbstractFactory` ceremony for a 3-field value object.
+   - *Class-role test*: "Is this type a **Value** (defined by its fields, immutable) or an **Object** (owns state + invariants behind domain methods)?" If it is neither—just a bag of mutable fields manipulated from outside—redesign the boundary.
 
 When reviewing a `bits:prove` (`obligation = critic_review`) — use `bits style report --diff --format markdown` to list all proofs and allows in one view — act as an independent judge with no loyalty to the author:
 

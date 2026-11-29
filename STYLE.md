@@ -228,6 +228,34 @@
 - 内置常见 IO 调用与模块（`open`、`print`、`fetch`、`os.*`、`subprocess.*`、`httpx.*`、`std::fs::*`、`*.read_text` 等，含 `import os as o` 别名与 `from os import getenv` 绑定）；项目可在 `bits.toml` 用 `io_sources = ["Client.request", "db.*"]` 追加 glob 源头。
 - 宁漏勿错：不自动推断 `pure`；跨文件只沿真实 import 绑定传播；无法静态确认接收者类型的方法调用（如 `client.get()`）默认不误报，需通过 `io_sources` 显式声明。
 
+### BCS018　类设计与封装边界 `[AUTO-CORE]`
+
+Bits 是**重类设计（Class-Oriented）**的规范，但反对八股 OOP：**纯数据就坦荡荡声明为值对象（`@dataclass(frozen=True)` / `interface` / `type`），一旦写成 `class`，就必须真正拥有状态与不变量，用精简的领域方法对外说话。**
+
+- **共享可变类属性（硬错误，`category = encapsulation`）**：Python 类体中定义非 `UPPER_SNAKE` / 非 `ClassVar` / 非 `__slots__` 的可变容器属性（`items = []`、`cache = {}`），`__init__` 未初始化同名 `self.attr`，而实例方法对其执行 `.append/.add/.update/...`、下标写入或 `+=` 原地修改时，报**硬错误**（所有实例静默串状态）。处方：在 `__init__` 中为每个实例创建独立容器。
+- **Getter/Setter 贫血类（warning）**：非 `@dataclass`、非 `Protocol/NamedTuple/TypedDict`、非异常类中，≥ 3 个非构造方法全部是单行 `return self._x` / `self._x = v` 的 `get_*`/`set_*`（JS/TS `getX()`/`setX()`）且无真实业务行为时，报 warning。Python `@property` 与 JS `get x()` 语言原生属性不算八股 getter/setter。处方：纯数据改用不可变值对象，或把校验与规则收进领域方法。
+- **假 OO 方法（warning）**：无基类且在文件内未被继承的类中，无装饰器的实例方法接收 ≥ 2 个参数、函数体 ≥ 3 条语句却完全不使用 `self`/`this` 时，报 warning（留给子类覆盖的钩子方法自动豁免）。处方：提取为模块级纯函数，或迁移到它真正操作的对象类上。
+- **构造器副作用与两阶段初始化（warning）**：`__init__`/`constructor` 内直接调用 `self.connect()/start()/load()/setup()/initialize()/init()/open()/run()/listen()/bootstrap()`，或类同时定义构造器与公开 `init()/initialize()/setup()` 时，报 warning。处方：构造器只建立合法、惰性的对象状态；IO/启动放入 `@classmethod open/create` 工厂或 `with` / `__aenter__` 上下文管理器。
+- **外部状态手术 / Feature Envy（warning）**：函数或方法对同一参数对象直接赋值 ≥ 3 个属性（`order.status = ...; order.paid_at = ...; order.total = ...`；含 `_field` 防改名绕过，仅豁免 dunder `__*__`、JS `#` 私有槽与事件回调注册 `ws.on*`）时，报 warning；同文件 ≥ 3 个函数共同改写的同名状态参数或同文件顶层定义的状态变量视为“模块自有状态容器”，L1 不重复刷屏（升级为类的诉求交由 L2 Critic 判断）。处方：Tell, Don't Ask——把状态迁移收进该对象所属类的方法（如 `order.mark_paid()`），让类自己守护不变量。
+- **属性钻取火车残骸（warning）**：非 `self/cls/this/super` 根节点连续 ≥ 4 跳纯属性访问（`ctx.app.state.db.conn`；标准 DOM 访问如 `document.body.dataset` 自动豁免），报 warning。处方：显式传入所需能力，或在所属对象上提供直达方法。
+- **非异常类超深继承（warning）**：文件内继承链实现深度 ≥ 3 层时报 warning；`ABC`/`object`/`Protocol`/`Generic[...]` 接口标记与 `*Error`/`*Exception` 异常分类树不计入实现深度。处方：用组合替代超过 2 层的实现继承。
+
+适用范围：Python、JavaScript、TypeScript、TSX（C/C++/Rust/Go 标为 `not_applicable`，Rust 由所有权与关联函数语法保证，Go 由项目 AST/编译器负责）。
+
+### BCS019　字面量与默认配置单一事实源 `[AUTO-CORE]`
+
+与 `BCS011`（禁止可变全局状态）互补：**不该共享的可变状态严禁做成全局；但散落在多个函数/文件里的重复领域字面量与默认配置，应当提取为不可变的命名全局常量（`UPPER_SNAKE_CASE` / `const`），保持单一事实源。** 全部输出带处方的 `warning`（`category = state-gain`），不阻断 CI。
+
+- **单文件重复领域字符串（warning）**：同一非测试文件内，具备常量形状的字符串值在 ≥ 2 个函数中出现 ≥ 3 次，且未由模块级 `UPPER_SNAKE_CASE` / `const` 常量统一定义时，提示提取为命名常量。
+  - **纳入形状**：全大写环境变量/状态/错误码（`"NIKA_HOME"`、`"EXECUTED"`、`"UNAUTHORIZED"`）、协议 dunder（`"__rich_console__"`）、路径/URL/文件名/扩展名（`"/v1/link"`、`"INDEX.md"`、`".git"`、`"Asia/Shanghai"`）、CLI flag（`"--porcelain"`、JS `process.env.APP_TOKEN` 点号访问）、带点命名空间 key（`"event.delete"`、`"bar.complete"`）、前缀/后缀（`"evt_"`、`"feishu:"`）、比较或字典值位置的错误码（`"not_found"`）。
+  - **明确豁免**：字典 key / 普通下标 / `params.get("key")` / `"key" in dict` 等外部 Schema 字段名，以及值位置的字段名形状小写串（`"todo_id"`、`"event_id"`、`"created_at"`、`"alarm_status"` 等带 `_id/_status/_type/_at/...` 后缀，避免诱导 `FIELD_TODO_ID = "todo_id"` 式过度抽象）、CSS 选择器（`"#id"`、`"[data-...]"`、`".foo-bar"`）、纯文件扩展名（`".md"`、`".txt"`、`".kt"` 等）、`getattr/hasattr(self, ...)` 自省、Python 类型注解前向引用字符串（`"Console"`）、`typeof` 结果字符串、带空白/模板标记/转义控制符的文本及常见协议词（`"utf-8"`、`"GET"`、`"http"`、SQL 关键字）。
+- **单文件重复配置数字（warning）**：
+  - **同名配置参数默认值/关键字实参**：配置语义参数名（`timeout`、`port`、`limit`、`max_*`、`ttl*`、`*_ms`、`*_seconds`、`*_bytes`、`*_size`、`*_retries`、`*_delay`、`*_interval`、`*_days`、`*_hours`、`*_minutes`、`*_chars`、`*_width`、`*_lines`、`*_frames`、`*_depth`、`per_second`，以及 `sleep`/`wait_for`/`setTimeout`/`chmod` 等位置实参）的数值 `>= 3` 在 ≥ 2 个函数中出现 ≥ 3 次时，提示定义共享默认常量（如 `DEFAULT_TIMEOUT_SECONDS = 30.0`）。
+  - **量级魔数**：非算术/位运算/小下标上下文中，`>= 100`（排除 2 的幂/掩码、`100/1000/10000` 单位基数及 **HTTP 状态码 `100..=599`**）的量级整数（如字节上限、自定义端口）、WS 关闭码（`4000..=4999`）或文件权限（`0o600` 等）在 ≥ 2 个函数中出现 ≥ 3 次时，提示提取常量；`60 * 60`、`x >> 24`、`row[12]`、`range(30, 38)` 等算法/结构数值不报。
+- **跨文件共享常量（warning）**：仅限**同一语言分组**（Python 与 JS/TS 互不混算）的**环境变量名**读取（`os.environ["APP_TOKEN"]`、`os.environ.get(...)`、`os.getenv`、`process.env.APP_TOKEN`）在 ≥ 2 个受检文件中以内联字面量出现（合计 ≥ 2 次）时，提示收口到共享常量模块统一导入；跨文件状态/协议字符串不在 L1 逐文件刷屏。若某文件已定义对应模块常量，处方直接指向复用该常量；单文件已报的同文件同值不重复告警，`--diff` 模式仅对新增行生效。字面量收集与单文件设计分析合并为单次 AST 遍历。
+
+适用范围：Python、JavaScript、TypeScript、TSX。
+
 ## 3. 抽象与边界约束 `[REVIEW]`（三段式）
 
 ### 3.1 接口税测试：新抽象必须减少调用者知识
@@ -247,6 +275,16 @@
 - **维护代价**：同一事实维护两份必然漂移；伪所有权强迫调用方复制；隐藏 out-param 让数据流向和失败路径难以推导。
 - **合理例外**：框架不支持绑定时用单一注册表；调用方缓冲区复用（如 `Read::read`）、真实原地修改、FFI/trait 固定签名。优先直接调用，重复到第三次且模式稳定再抽象；继承默认不超过 2 层且必须满足 is-a。
 - **Anti-fix**：为躲参数数量硬套 Builder/functional options，或为躲 `clone` 提示套一层无收益的 `Cow`/泛型。
+
+### 3.4 类设计与对象内聚：数据坦率，行为深封装
+- **反例形状**：
+  - **贫血领域模型（Anemic Model）**：`Order` 只有字段和 getter/setter，所有折扣计算、状态流转都写在外部 `order_service.py` 里反复读写 `order.xxx`；
+  - **拆散了的类（Deconstructed Class）**：定义一个 `ctx = { ws, ready, stopped, pendingAcks }`，再写 12 个模块级函数传来传去修改这些字段——这本质上是一个被拆散的 `LinkSocket` 类，却失去了方法内聚与私有边界；
+  - **低内聚上帝类（Low Cohesion / LCOM）**：一个类有 6 个方法，其中 3 个只操作 `self.cache_*`，另外 3 个只操作 `self.http_*`，两组方法共享零字段，实质是两个类粘在一起；
+  - **`*Manager`/`*Helper`/`*Util` 收容所**：把不相关的函数塞进一个空壳类或 `*Manager` 里，既不拥有状态也不守护不变量。
+- **维护代价**：状态流转规则散落全仓，任何调用方都能把对象改到非法状态；读者无法通过类型边界推断对象的生命周期和契约。
+- **合理例外**：明确的不可变值对象/DTO（`@dataclass(frozen=True)`、`TypedDict`、TS `interface`）；纯无状态算法函数放在模块级；系统边界的薄适配器。
+- **Anti-fix**：为“面向对象”而把纯函数包成只有一个 `run()` 方法的 `*Runner` 类；为消灭 `BCS018` 给每个字段套 `@property` 空转发（把八股换成另一种八股）；引入 `AbstractFactory`/`Builder` 只为构造一个 3 字段对象。
 
 本节不参与自动 PASS/FAIL，由 L2 独立 Critic 聚焦 Diff 热区审查。
 

@@ -73,7 +73,7 @@ bits style check --diff --commit 61a5793 src
 - `severity = violation`：确定违规，`check` 返回 1。真实嵌套、圈复杂度、空 catch、真实参数重赋值、依赖环和不可达代码属于此类。
 - `severity = warning`：需要人工判断的提示，不阻断 CI。BCS003 的行数/局部变量、TSX 保守格式提示和无法确认边界的 catch-all 转换属于此类。
 - `confidence = high|low`：描述判定置信度，不代替 severity。升级为 `violation` 的函数级硬错误必须同时标记 `confidence = high`。
-- `category`：可选，优雅性维度分类：`level-purity`、`control-flow`、`state-gain`、`symmetry`、`role`。
+- `category`：可选，优雅性维度分类：`level-purity`、`control-flow`、`state-gain`、`symmetry`、`role`、`encapsulation`（类设计与封装边界）。
 - `obligation`：可选，处理义务：`refactor`（必须重构）、`prove_minimalism`（建议重构或登记稀缺举证）、`critic_review`（已附 `bits:prove`，待独立 Critic 核验）、`ratchet_improving`（diff 棘轮命中，指标较基线下降）。
 - `improving`：可选布尔值，为 `true` 时表示该诊断命中了 diff `improving` 棘轮。
 - `hotspots`：可选字符串数组，为 `BCS003` 嵌套/圈复杂度/认知复杂度诊断附带 Top 热点行号与权重（如 `["if@L219(+4)", "for@L224(+3)"]`）。
@@ -89,7 +89,7 @@ bits style check --diff --commit 61a5793 src
 
 ```toml
 # bits.toml
-min_version = "0.6.1"
+min_version = "0.7.0"
 exclude = ["**/generated/**", "vendor/**"]
 io_sources = ["Client.request", "db.query", "my_io::*"]
 
@@ -175,7 +175,7 @@ baseline 只隐藏规则号、文件、消息和实际值完全匹配的违规�
 ```json
 {
   "protocol": "bits.style.scan/v2",
-  "tool": { "name": "bits", "version": "0.6.1" },
+  "tool": { "name": "bits", "version": "0.7.0" },
   "style": { "name": "Bits’s Coding Style", "version": "0.4" },
   "status": "warning",
   "coverage": {
