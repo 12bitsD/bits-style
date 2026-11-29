@@ -130,6 +130,39 @@ fn bcs002_stays_violation_and_exempts_multiline_strings_and_urls() {
 }
 
 #[test]
+fn bcs002_flags_short_trailing_strings_but_exempts_unbreakable_messages() {
+    let short_trailing = "def kick(sub):\n    if sub:\n        if sub.kicked:\n            close_socket_quietly(sub.websocket, WS_CLOSE_UNAUTHORIZED, \"Token revoked\")\n";
+    assert!(
+        scan("py", short_trailing)
+            .iter()
+            .any(|r| r["rule_id"] == "BCS002" && r["severity"] == "violation"),
+        "short trailing string must not exempt an over-wide call line"
+    );
+
+    let medium_trailing = format!(
+        "export function fail(ctx) {{\n  if (ctx) {{\n    throw new CloudRpcError(503, 'WS_CLOSED', '{}');\n  }}\n}}\n",
+        "a".repeat(45)
+    );
+    assert!(
+        scan("js", &medium_trailing)
+            .iter()
+            .any(|r| r["rule_id"] == "BCS002" && r["severity"] == "violation"),
+        "45-char string fits on a continuation line and must not exempt the call"
+    );
+
+    let unbreakable_message = format!(
+        "def fail() -> None:\n    if True:\n        raise RuntimeError(\"{}\")\n",
+        "word ".repeat(15).trim_end()
+    );
+    assert!(
+        !scan("py", &unbreakable_message)
+            .iter()
+            .any(|r| r["rule_id"] == "BCS002"),
+        "a 74-char human-readable error message must not force string splitting"
+    );
+}
+
+#[test]
 fn bcs003_keeps_strict_line_and_local_limits_everywhere_and_attaches_hotspots()
 {
     let directory = tempfile::tempdir().unwrap();

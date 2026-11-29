@@ -81,9 +81,11 @@ pub(super) fn check_inheritance_depth(
             ctx,
             record.name_node,
             ClassDiag {
-                message: "inheritance hierarchy exceeds two levels; prefer composition",
+                message: "inheritance hierarchy exceeds two levels; \
+                          prefer composition",
                 actual: format!("{} (depth={depth})", record.name),
-                prescription: "flatten the hierarchy with composition; keep implementation inheritance to <= 2 is-a levels",
+                prescription: "flatten the hierarchy with composition; keep \
+                               implementation inheritance to <= 2 is-a levels",
             },
         );
     }
@@ -181,9 +183,13 @@ fn check_two_phase_init(ctx: &mut DesignContext<'_>, record: &ClassRecord<'_>) {
                 ctx,
                 name_node,
                 ClassDiag {
-                    message: "class requires two-phase initialization after construction",
+                    message: "class requires two-phase initialization \
+                              after construction",
                     actual: format!("{}.{}()", record.name, name),
-                    prescription: "establish invariants inside `__init__`/`constructor` so instances are valid immediately; use a classmethod factory for deferred IO",
+                    prescription: "establish invariants inside \
+                                   `__init__`/`constructor` so instances are \
+                                   valid immediately; use a classmethod \
+                                   factory for deferred IO",
                 },
             );
         }

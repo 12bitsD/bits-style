@@ -62,7 +62,7 @@ impl LineScanner<'_> {
             };
             self.check_indentation(item);
             self.check_trailing_space(item);
-            self.check_line_width(item);
+            self.check_line_width(item, source);
             offset += line.len();
         }
     }
@@ -119,11 +119,16 @@ impl LineScanner<'_> {
         ));
     }
 
-    fn check_line_width(&mut self, line: SourceLine<'_>) {
+    fn check_line_width(&mut self, line: SourceLine<'_>, source: &str) {
         let columns = line.content.chars().count();
         if self.language == Language::Go
             || columns <= 80
-            || long_string_exception(&self.strings, line.offset, line.content)
+            || long_string_exception(
+                &self.strings,
+                line.offset,
+                line.content,
+                source,
+            )
             || url_line_exception(line.content)
         {
             return;
@@ -164,10 +169,13 @@ pub(crate) fn inside_any(ranges: &[Range<usize>], offset: usize) -> bool {
     index > 0 && ranges[..index].iter().any(|range| range.end > offset)
 }
 
+const MAX_CONTINUATION_STRING_COLS: usize = 64;
+
 fn long_string_exception(
     strings: &[Range<usize>],
     line_start: usize,
     content: &str,
+    source: &str,
 ) -> bool {
     let col80_byte = content
         .char_indices()
@@ -175,10 +183,17 @@ fn long_string_exception(
         .map_or(content.len(), |item| item.0);
     let col80_offset = line_start + col80_byte;
     let line_end = line_start + content.len();
-    strings.iter().any(|range| {
-        (range.start <= col80_offset && range.end > col80_offset)
-            || (range.start <= line_start && range.end >= line_end)
-    })
+    strings
+        .iter()
+        .filter(|range| {
+            (range.start <= col80_offset && range.end > col80_offset)
+                || (range.start <= line_start && range.end >= line_end)
+        })
+        .filter_map(|range| source.get(range.clone()))
+        .any(|literal| {
+            literal.contains('\n')
+                || literal.chars().count() > MAX_CONTINUATION_STRING_COLS
+        })
 }
 
 fn url_line_exception(content: &str) -> bool {

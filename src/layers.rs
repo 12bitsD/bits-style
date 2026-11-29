@@ -50,7 +50,8 @@ impl LayerPolicy {
             }
             if config.paths.is_empty() {
                 return Err(format!(
-                    "layer '{}' in bits.toml must specify at least one path glob",
+                    "layer '{}' in bits.toml must specify at least one \
+                     path glob",
                     config.name
                 ));
             }

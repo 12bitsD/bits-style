@@ -99,7 +99,9 @@ pub(crate) fn sarif(
             json!({
                 "id": id,
                 "name": id,
-                "shortDescription": { "text": format!("Bits’s Coding Style {id}") }
+                "shortDescription": {
+                    "text": format!("Bits’s Coding Style {id}")
+                }
             })
         })
         .collect();

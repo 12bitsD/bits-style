@@ -154,7 +154,8 @@ fn parse_inline_annotations(
                     site,
                     message,
                     actual(),
-                    "bits:prove(BCSxxx[, test=name]): minimal reason; concrete risk",
+                    "bits:prove(BCSxxx[, test=name]): minimal reason; \
+                     concrete risk",
                 )),
             }
         }
